@@ -30,6 +30,10 @@ type Lead = {
   phone: string;
   email: string;
   address: string;
+  address_line?: string;
+  city?: string;
+  state?: string;
+  zip_code?: string;
   status: string;
   source: string;
   value: number;
@@ -55,7 +59,8 @@ type RoofSection = {
 
 const statuses = ["New Lead", "Inspection", "Estimate Sent", "Won"];
 const isLostBid = (lead:Lead) => lead.status === "Lost" && !lead.completed_at;
-const isActivePipeline = (lead:Lead) => !lead.completed_at && !isLostBid(lead);
+const isPendingDecision = (lead:Lead) => !lead.completed_at && lead.status === "Pending Decision";
+const isActivePipeline = (lead:Lead) => !lead.completed_at && !isLostBid(lead) && !isPendingDecision(lead);
 
 const starterLeads: Lead[] = [
   {
@@ -104,6 +109,10 @@ function mapDbLead(row: any): Lead {
     phone: row.phone ?? "",
     email: row.email ?? "",
     address: row.address ?? "",
+    address_line: row.address_line ?? "",
+    city: row.city ?? "",
+    state: row.state ?? "",
+    zip_code: row.zip_code ?? "",
     status: row.status ?? "New Lead",
     source: row.source ?? "Other",
     value: Number(row.potential_value ?? 0),
@@ -126,7 +135,9 @@ export default function Home() {
   const [leads, setLeads] = useState<Lead[]>(cloudMode ? [] : starterLeads);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [search, setSearch] = useState("");
-  const [customerListView,setCustomerListView]=useState<"Active"|"Completed"|"Lost Bids">("Active");
+  const [customerListView,setCustomerListView]=useState<"Active"|"Pending Decision"|"Completed"|"Lost Bids">("Active");
+  const [createdYear,setCreatedYear]=useState("all");
+  const [customerSort,setCustomerSort]=useState("newest");
   const [salespersonFolder,setSalespersonFolder]=useState("__all__");
   const [localReady, setLocalReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -347,7 +358,11 @@ export default function Home() {
       name: String(formData.get("name") || ""),
       phone: String(formData.get("phone") || ""),
       email: String(formData.get("email") || ""),
-      address: String(formData.get("address") || ""),
+      address: [String(formData.get("address_line") || "").trim(),String(formData.get("city") || "").trim(),[String(formData.get("state") || "").trim(),String(formData.get("zip_code") || "").trim()].filter(Boolean).join(" ")].filter(Boolean).join(", "),
+      address_line: String(formData.get("address_line") || "").trim(),
+      city: String(formData.get("city") || "").trim(),
+      state: String(formData.get("state") || "").trim(),
+      zip_code: String(formData.get("zip_code") || "").trim(),
       status: editingLead?.status || "New Lead",
       source: String(formData.get("source") || "Other"),
       estimate_amount: estimateAmount,
@@ -376,6 +391,17 @@ export default function Home() {
       setShowForm(false); setEditingLead(null); setNewLeadAddress(""); setAuthError("");
     } catch (error) { setAuthError(error instanceof Error?error.message:"Could not save lead."); }
     finally { setSyncing(false); }
+  }
+
+  async function setPendingDecision(id:string,pending:boolean){
+    if(syncing)return;
+    setSyncing(true);setAuthError("");
+    const status=pending?"Pending Decision":"New Lead";
+    try{
+      if(cloudMode){if(!supabase||!userId)throw Error("Sign in before changing lead status.");const {error}=await supabase.from("leads").update({status,completed_at:null,updated_at:new Date().toISOString()}).eq("id",id).select("id").single();if(error)throw error;}
+      setLeads(current=>current.map(lead=>lead.id===id?{...lead,status,completed_at:null}:lead));
+    }catch(error){setAuthError(error instanceof Error?error.message:"Could not update pending decision.");}
+    finally{setSyncing(false);}
   }
 
   async function toggleCompleted(id:string,completed:boolean){
@@ -743,26 +769,30 @@ export default function Home() {
 
         {tab === "Customers" && (
           <div className="card">
-            <div className="sectionTitle"><h2>Customer & Property Records</h2></div><div className="roofToolbar"><button className={customerListView==="Active"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Active")}>Active customers</button><button className={customerListView==="Completed"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Completed")}>Completed customers</button><button className={customerListView==="Lost Bids"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Lost Bids")}>Lost Bids</button></div>
+            <div className="sectionTitle"><h2>Customer & Property Records</h2></div><div className="roofToolbar"><button className={customerListView==="Active"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Active")}>Active customers</button><button className={customerListView==="Pending Decision"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Pending Decision")}>Pending decision ({leads.filter(isPendingDecision).length})</button><button className={customerListView==="Completed"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Completed")}>Completed customers</button><button className={customerListView==="Lost Bids"?"btn":"btn secondary"} onClick={()=>setCustomerListView("Lost Bids")}>Lost Bids</button></div>
             <div className="field" style={{maxWidth:420,marginBottom:12}}><label htmlFor="salesperson-folder">Salesperson folder</label><select id="salesperson-folder" value={salespersonFolder} onChange={event=>setSalespersonFolder(event.target.value)}><option value="__all__">Master folder — all salespeople</option><option value="__unassigned__">Unassigned leads</option>{Array.from(new Set(leads.map(lead=>(lead.salesperson||"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)).map(name=><option key={name} value={name}>{name} — {leads.filter(lead=>(lead.salesperson||"").trim()===name).length} leads</option>)}</select></div>
+             <div className="roofToolbar" style={{marginBottom:12,alignItems:"end"}}>
+                <div className="field"><label htmlFor="customer-year">Lead created year</label><select id="customer-year" value={createdYear} onChange={e=>setCreatedYear(e.target.value)}><option value="all">All years</option>{Array.from(new Set(leads.map(l=>l.created_at?new Date(l.created_at).getFullYear():null).filter((v):v is number=>v!==null&&Number.isFinite(v)))).sort((a,b)=>b-a).map(y=><option key={y} value={String(y)}>{y}</option>)}</select></div>
+                <div className="field"><label htmlFor="customer-sort">Sort customers</label><select id="customer-sort" value={customerSort} onChange={e=>setCustomerSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="city">City A–Z</option><option value="state">State A–Z</option><option value="zip">ZIP code</option><option value="address">Street A–Z</option></select></div>
+             </div>
              <div className="field"><label htmlFor="customer-search">Search customers</label><input id="customer-search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Name, address, phone or email" /></div>
             <div className="tableWrap">
               <table className="table">
                 <thead>
-                  <tr><th>Property</th><th>Name</th><th>Phone</th><th>Email</th><th>Salesperson</th><th>Lead Created Date</th>{customerListView==="Completed"&&<th>Completed Date</th>}<th>Notes</th><th>Actions</th></tr>
+                  <tr><th>Property</th><th>Name</th><th>Phone</th><th>Email</th><th>Salesperson</th><th>City</th><th>State</th><th>ZIP</th><th>Lead Created Date</th>{customerListView==="Completed"&&<th>Completed Date</th>}<th>Notes</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
-                  {leads.filter(lead=>(customerListView==="Completed"?Boolean(lead.completed_at):customerListView==="Lost Bids"?isLostBid(lead):isActivePipeline(lead))&&(salespersonFolder==="__all__"||(salespersonFolder==="__unassigned__"?!lead.salesperson?.trim():(lead.salesperson||"").trim()===salespersonFolder))&&[lead.name,lead.address,lead.phone,lead.email,lead.salesperson||""].join(" ").toLowerCase().includes(search.toLowerCase())).map((lead) => (
+                  {leads.filter(lead=>(customerListView==="Completed"?Boolean(lead.completed_at):customerListView==="Lost Bids"?isLostBid(lead):customerListView==="Pending Decision"?isPendingDecision(lead):isActivePipeline(lead))&&(createdYear==="all"||(lead.created_at&&String(new Date(lead.created_at).getFullYear())===createdYear))&&(salespersonFolder==="__all__"||(salespersonFolder==="__unassigned__"?!lead.salesperson?.trim():(lead.salesperson||"").trim()===salespersonFolder))&&[lead.name,lead.address,lead.phone,lead.email,lead.salesperson||""].join(" ").toLowerCase().includes(search.toLowerCase())).sort((a,b)=>customerSort==="oldest"?(a.created_at||"").localeCompare(b.created_at||""):customerSort==="city"?(a.city||"").localeCompare(b.city||""):customerSort==="state"?(a.state||"").localeCompare(b.state||""):customerSort==="zip"?(a.zip_code||"").localeCompare(b.zip_code||""):customerSort==="address"?(a.address_line||a.address).localeCompare(b.address_line||b.address):(b.created_at||"").localeCompare(a.created_at||"")).map((lead) => (
                     <tr key={lead.id}>
                       <td><button type="button" className="mini" onClick={()=>{setCustomerHubId(lead.id);setCustomerContext(lead.id);setTab("Customer Page");}} style={{fontWeight:700,textAlign:"left"}}>{lead.address||"Address missing"}</button></td>
                       <td>{lead.name}</td>
                       <td>{lead.phone || "—"}</td>
                       <td>{lead.email || "—"}</td>
-                       <td>{lead.salesperson||"Unassigned"}</td>
+                       <td>{lead.salesperson||"Unassigned"}</td><td>{lead.city||"—"}</td><td>{lead.state||"—"}</td><td>{lead.zip_code||"—"}</td>
                       <td title={lead.created_at||"Creation date unavailable"}>{lead.created_at?new Date(lead.created_at).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}):"—"}</td>
                       {customerListView==="Completed"&&<td>{lead.completed_at?new Date(lead.completed_at).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}):"—"}</td>}
                       <td>{lead.notes || "—"}</td>
-                      <td><div className="roofToolbar"><button className="mini" onClick={()=>{setCustomerHubId(lead.id);setCustomerContext(lead.id);setTab("Customer Page");}}>Open Page</button><button className="mini" disabled={syncing} onClick={()=>{setEditingLead(lead);setShowForm(true);}}>Edit</button><button className="mini" disabled={syncing} onClick={()=>void toggleCompleted(lead.id,!Boolean(lead.completed_at))}>{lead.completed_at?"Reopen":"Complete"}</button>{isLostBid(lead)?<button className="mini" disabled={syncing} onClick={()=>void restoreLostBid(lead.id)}>Restore Bid</button>:!lead.completed_at&&<button className="mini" disabled={syncing} onClick={()=>void archiveLostBid(lead.id)}>Lost Bids</button>}<button className="mini" disabled={syncing} style={{color:"#b42318",borderColor:"#b42318"}} aria-label={"Delete customer "+lead.name} onClick={()=>void deleteLead(lead.id)}>Delete</button></div></td>
+                      <td><div className="roofToolbar"><button className="mini" onClick={()=>{setCustomerHubId(lead.id);setCustomerContext(lead.id);setTab("Customer Page");}}>Open Page</button><button className="mini" disabled={syncing} onClick={()=>{setEditingLead(lead);setShowForm(true);}}>Edit</button><button className="mini" disabled={syncing} onClick={()=>void toggleCompleted(lead.id,!Boolean(lead.completed_at))}>{lead.completed_at?"Reopen":"Complete"}</button>{!lead.completed_at&&!isLostBid(lead)&&<button className="mini" disabled={syncing} onClick={()=>void setPendingDecision(lead.id,!isPendingDecision(lead))}>{isPendingDecision(lead)?"Return to Active":"Pending decision"}</button>}{isLostBid(lead)?<button className="mini" disabled={syncing} onClick={()=>void restoreLostBid(lead.id)}>Restore Bid</button>:!lead.completed_at&&<button className="mini" disabled={syncing} onClick={()=>void archiveLostBid(lead.id)}>Lost Bids</button>}<button className="mini" disabled={syncing} style={{color:"#b42318",borderColor:"#b42318"}} aria-label={"Delete customer "+lead.name} onClick={()=>void deleteLead(lead.id)}>Delete</button></div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -905,7 +935,7 @@ export default function Home() {
             <div className="sectionTitle"><h2>{editingLead ? "Edit Customer" : "Add Roofing Lead"}</h2></div>
             <form action={addLead} key={editingLead?.id || newLeadAddress || "new"}>
               <div className="formGrid">
-                <div className="field full"><label>Property address</label><input name="address" defaultValue={editingLead?.address ?? newLeadAddress} /></div>
+                <div className="field full"><label>Street address</label><input name="address_line" defaultValue={editingLead?.address_line||editingLead?.address||newLeadAddress} placeholder="Street number and name"/></div><div className="field"><label>City</label><input name="city" defaultValue={editingLead?.city||""}/></div><div className="field"><label>State</label><input name="state" maxLength={30} defaultValue={editingLead?.state||"TX"}/></div><div className="field"><label>ZIP Code</label><input name="zip_code" inputMode="numeric" maxLength={10} defaultValue={editingLead?.zip_code||""}/></div>
                 <div className="field"><label>Customer name</label><input name="name" defaultValue={editingLead?.name ?? ""} required /></div>
                 <div className="field"><label>Phone</label><input name="phone" defaultValue={editingLead?.phone ?? ""} /></div>
                 <div className="field"><label>Email</label><input name="email" defaultValue={editingLead?.email ?? ""} type="email" /></div>
