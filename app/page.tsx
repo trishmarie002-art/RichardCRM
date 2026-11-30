@@ -99,7 +99,7 @@ const starterLeads: Lead[] = [
 ];
 
 const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
 
 function mapDbLead(row: any): Lead {
   return {
@@ -632,7 +632,7 @@ export default function Home() {
         <div className="tagline">Private roofing sales + measurement workspace</div>
 
         <div className="nav">
-          {["Dashboard", "Pipeline", "Customers", "Customer Page", "Customer Map", "Follow-ups", "Calendar", "Contractors & Salespeople", "Message Templates", "Estimate Templates", "Weather", "Completed Customers", "Lost Bids"].map((item) => (
+          {["Dashboard", "Pipeline", "Customers", "Customer Page", "Customer Map", "Follow-ups", "Calendar", "Contractors, Suppliers, Salespeople", "Message Templates", "Estimate Templates", "Weather", "Completed Customers", "Lost Bids"].map((item) => (
             <button key={item} className={tab === item ? "active" : ""} onClick={() => {setEstimateOption(null);if(item==="Customer Page"){setCustomerHubId("");setSearch("");}setTab(item);}}>
               {item}
             </button>
@@ -657,7 +657,7 @@ export default function Home() {
         {authError && <div className="notice" style={{ marginBottom: 16 }}>{authError}</div>}
 
         {tab === "Weather" && <WeatherForecast/>}
-        {tab === "Contractors & Salespeople" && <CrewPay cloudMode={cloudMode} userId={userId}/>}
+        {tab === "Contractors, Suppliers, Salespeople" && <CrewPay cloudMode={cloudMode} userId={userId}/>}
 
         {tab === "Dashboard" && (
           <>
@@ -731,6 +731,7 @@ export default function Home() {
                           {status!==statuses[0]&&<button className="mini" disabled={syncing} onClick={()=>void moveLead(lead.id,-1)}>← Back</button>}
                           {status!==statuses[statuses.length-1]&&<button className="mini" disabled={syncing} onClick={()=>void moveLead(lead.id,1)}>Next →</button>}
                           <button className="mini" disabled={syncing} onClick={()=>void toggleCompleted(lead.id,true)}>Move to Completed</button>
+                           <button className="mini" disabled={syncing} onClick={()=>void setPendingDecision(lead.id,true)}>Pending decision</button>
                           <button className="mini" disabled={syncing} onClick={()=>void archiveLostBid(lead.id)}>Lost Bid</button>
                         </div>
                       </div>
@@ -945,7 +946,7 @@ export default function Home() {
                   </select>
                 </div>
                  <div className="field"><label htmlFor="customer-estimate-date">Estimate created (date)</label><input id="customer-estimate-date" name="estimate_created_on" type="date" defaultValue={editingLead?.estimate_created_on||""}/></div>
-                 <div className="field"><label htmlFor="customer-estimate-amount">Estimate amount ($)</label><input id="customer-estimate-amount" name="estimate_amount" type="number" min="0" max="9999999999.99" step="0.01" placeholder="Enter estimate amount" defaultValue={editingLead?.estimate_amount??""}/></div>
+                 <div className="field"><label htmlFor="customer-estimate-amount">Estimate amount ($)</label><input id="customer-estimate-amount" name="estimate_amount" type="text" inputMode="decimal" placeholder="$10,000.00" defaultValue={editingLead?.estimate_amount==null?"":Number(editingLead.estimate_amount).toLocaleString("en-US",{style:"currency",currency:"USD"})} onBlur={e=>{const v=e.currentTarget.value.trim().replace(/[$,\s]/g,"");if(v&&/^\d+(?:\.\d{1,2})?$/.test(v)&&Number.isFinite(Number(v)))e.currentTarget.value=Number(v).toLocaleString("en-US",{style:"currency",currency:"USD"});}}/></div>
                 <div className="field full"><label>Summary notes (dated notes can be added on the Customer Page)</label><textarea name="notes" defaultValue={editingLead?.notes || ""} /></div>
                 <div className="field full"><h3>Additional contacts</h3><p className="muted">Optional spouse, real estate agent, or third-party representative.</p></div>
                 {[0,1,2].map(i=><div className="field full" key={i}><strong>Contact {i+2}</strong><div className="formGrid"><div className="field"><label>Name</label><input name={"contact_name_"+i} defaultValue={editingLead?.additional_contacts?.[i]?.name||""}/></div><div className="field"><label>Relationship</label><input name={"contact_role_"+i} placeholder="Spouse / Agent / Representative" defaultValue={editingLead?.additional_contacts?.[i]?.role||""}/></div><div className="field"><label>Phone</label><input name={"contact_phone_"+i} defaultValue={editingLead?.additional_contacts?.[i]?.phone||""}/></div><div className="field"><label>Email</label><input name={"contact_email_"+i} type="email" defaultValue={editingLead?.additional_contacts?.[i]?.email||""}/></div></div></div>)}
