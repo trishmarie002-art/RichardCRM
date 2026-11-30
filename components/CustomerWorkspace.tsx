@@ -49,7 +49,7 @@ export default function CustomerWorkspace({customers,userId,initialCustomerId=""
 
   async function addEntry(form:FormData) {
     if(!supabase || !userId || !customer)return;
-    const due=String(form.get("due") || "");
+    const due=kind==="note"?"":String(form.get("due_date")||"")+"T"+String(form.get("due_time")||"");
     const title=String(form.get("title") || "").trim();
     if(!title || (kind!=="note" && !due)) {setMessage("Add a title and date/time for appointments or follow-ups.");return;}
     const date=due?new Date(due):null;
@@ -141,7 +141,7 @@ export default function CustomerWorkspace({customers,userId,initialCustomerId=""
         <div className="formGrid">
           <div className="field"><label htmlFor="activity-kind">Type</label><select id="activity-kind" value={kind} onChange={event=>setKind(event.target.value as Entry["kind"])}><option value="task">Follow-up task</option><option value="appointment">Inspection appointment</option><option value="note">Activity note</option></select></div>
           <div className="field"><label htmlFor="activity-title">Title</label><input id="activity-title" name="title" required maxLength={200} placeholder={kind==="appointment"?"Roof inspection":"Call about estimate"}/></div>
-          {kind!=="note" && <div className="field"><label htmlFor="activity-due">Date & time (your device's time zone)</label><input id="activity-due" name="due" type="datetime-local" step={1800} required defaultValue={localDateValue(new Date())}/></div>}
+          {kind!=="note" && <><div className="field"><label htmlFor="activity-due-date">Date</label><input id="activity-due-date" name="due_date" type="date" required defaultValue={localDateValue(new Date()).slice(0,10)}/></div><div className="field"><label htmlFor="activity-due-time">Time (every 30 minutes)</label><select id="activity-due-time" name="due_time" defaultValue={String(new Date().getHours()).padStart(2,"0")+":"+(new Date().getMinutes()<30?"00":"30")}>{Array.from({length:48},(_,i)=>{const h=Math.floor(i/2),m=i%2?"30":"00";const time=String(h).padStart(2,"0")+":"+m;return <option value={time} key={time}>{new Date(2026,0,1,h,i%2?30:0).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</option>;})}</select></div></>}
           <div className="field full"><label htmlFor="activity-details">Details</label><textarea id="activity-details" name="details"/></div>
         </div><div className="actions"><button className="btn" disabled={busy || loading}>Save {kind==="task"?"follow-up":kind}</button></div>
       </form>
