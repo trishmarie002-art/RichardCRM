@@ -18,13 +18,14 @@ export default function CustomerHub({customer,userId,cloudMode,onBack,onEdit,onM
  const [showFullDetails,setShowFullDetails]=useState(false);
  const db=useMemo(()=>createClient(),[]);
  const [estimateDate,setEstimateDate]=useState(customer.estimate_created_on||"");
- const [estimateAmount,setEstimateAmount]=useState(customer.estimate_amount==null?"":String(customer.estimate_amount));
+ const [estimateAmount,setEstimateAmount]=useState(customer.estimate_amount==null?"":usd(customer.estimate_amount));
  const [estimateSaving,setEstimateSaving]=useState(false);
  const [estimateMessage,setEstimateMessage]=useState("");
  async function saveManualEstimate(){
   const amountText=estimateAmount.trim();
-  const amount=amountText===""?null:Number(amountText);
-  if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>9999999999.99||!/^\d+(?:\.\d{1,2})?$/.test(amountText))){
+  const rawAmount=amountText.replace(/[$,\s]/g,"");
+  const amount=rawAmount===""?null:Number(rawAmount);
+  if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>9999999999.99||!/^\d+(?:\.\d{1,2})?$/.test(rawAmount))){
    setEstimateMessage("Enter a valid estimate amount with up to two decimal places.");return;
   }
   if(estimateDate&&!/^\d{4}-\d{2}-\d{2}$/.test(estimateDate)){setEstimateMessage("Choose a valid estimate date.");return;}
@@ -86,7 +87,7 @@ export default function CustomerHub({customer,userId,cloudMode,onBack,onEdit,onM
    <p className="muted">Manually record when the estimate was created and the quoted amount. This amount counts toward Open Pipeline while the lead is open. It does not generate or send an estimate.</p>
    <div className="formGrid">
     <div className="field"><label htmlFor="customer-actual-estimate-date">Estimate created (date)</label><input id="customer-actual-estimate-date" type="date" value={estimateDate} disabled={estimateSaving} onChange={e=>setEstimateDate(e.target.value)}/></div>
-    <div className="field"><label htmlFor="customer-actual-estimate-amount">Estimate amount ($)</label><input id="customer-actual-estimate-amount" type="number" min="0" max="9999999999.99" step="0.01" placeholder="Enter amount" value={estimateAmount} disabled={estimateSaving} onChange={e=>setEstimateAmount(e.target.value)}/></div>
+    <div className="field"><label htmlFor="customer-actual-estimate-amount">Estimate amount ($)</label><input id="customer-actual-estimate-amount" type="text" inputMode="decimal" placeholder="$10,000.00" value={estimateAmount} disabled={estimateSaving} onFocus={()=>setEstimateAmount(v=>v.replace(/[$,]/g,""))} onBlur={()=>{const raw=estimateAmount.replace(/[$,\s]/g,"");if(raw&&/^\d+(?:\.\d{1,2})?$/.test(raw)&&Number.isFinite(Number(raw)))setEstimateAmount(usd(Number(raw)));}} onChange={e=>setEstimateAmount(e.target.value)}/></div>
    </div>
    <div className="roofToolbar"><button className="btn" type="button" disabled={estimateSaving} onClick={()=>void saveManualEstimate()}>{estimateSaving?"Saving…":"Save Estimate Details"}</button></div>
    {estimateMessage&&<p className="notice" role="status">{estimateMessage}</p>}
