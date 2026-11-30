@@ -385,7 +385,7 @@ export default function Home() {
         const saved = mapDbLead(data);
         setLeads(current=>editingLead?current.map(item=>item.id===saved.id?saved:item):[saved,...current]);
       } else {
-        const saved: Lead = {...draft,id:editingLead?.id || crypto.randomUUID(),value:editingLead?.value||0};
+        const saved: Lead = {...draft,id:editingLead?.id || crypto.randomUUID(),value:editingLead?.value||0,created_at:editingLead?.created_at||new Date().toISOString()};
         setLeads(current=>editingLead?current.map(item=>item.id===saved.id?saved:item):[saved,...current]);
       }
       setShowForm(false); setEditingLead(null); setNewLeadAddress(""); setAuthError("");
@@ -936,7 +936,7 @@ export default function Home() {
             <div className="sectionTitle"><h2>{editingLead ? "Edit Customer" : "Add Roofing Lead"}</h2></div>
             <form action={addLead} key={editingLead?.id || newLeadAddress || "new"}>
               <div className="formGrid">
-                <div className="field full"><label>Street address</label><input name="address_line" defaultValue={editingLead?.address_line||editingLead?.address||newLeadAddress} placeholder="Street number and name"/></div><div className="field"><label>City</label><input name="city" defaultValue={editingLead?.city||""}/></div><div className="field"><label>State</label><input name="state" maxLength={30} defaultValue={editingLead?.state||"TX"}/></div><div className="field"><label>ZIP Code</label><input name="zip_code" inputMode="numeric" maxLength={10} defaultValue={editingLead?.zip_code||""}/></div>
+                <div className="field full"><label>Street address</label><input name="address_line" defaultValue={editingLead?.address_line||editingLead?.address||newLeadAddress} placeholder="Street number and name"/></div><div className="field"><label>City</label><input name="city" defaultValue={editingLead?.city||""}/></div><div className="field"><label>State</label><input name="state" maxLength={30} defaultValue={editingLead?editingLead.state||"":"TX"}/></div><div className="field"><label>ZIP Code</label><input name="zip_code" inputMode="numeric" maxLength={10} defaultValue={editingLead?.zip_code||""}/></div>
                 <div className="field"><label>Customer name</label><input name="name" defaultValue={editingLead?.name ?? ""} required /></div>
                 <div className="field"><label>Phone</label><input name="phone" defaultValue={editingLead?.phone ?? ""} /></div>
                 <div className="field"><label>Email</label><input name="email" defaultValue={editingLead?.email ?? ""} type="email" /></div>
