@@ -8,6 +8,7 @@ import Jobs from "@/components/Jobs";
 import Invoices from "@/components/Invoices";
 import LeadFiles from "@/components/LeadFiles";
 import CustomerNotes from "@/components/CustomerNotes";
+import ManualEstimates from "@/components/ManualEstimates";
 
 type Customer={id:string;estimate_amount?:number|null;estimate_created_on?:string|null;user_id?:string;name:string;address:string;phone:string;email:string;status:string;source:string;value:number;notes:string;job_type?:string;salesperson?:string;created_at?:string;completed_at?:string|null;additional_contacts?:{name:string;role:string;phone:string;email:string}[]};
 type Section="Overview"|"Notes"|"Activity & Appointments"|"Photos"|"Documents"|"Estimates"|"Jobs"|"Invoices & Payments";
@@ -83,7 +84,7 @@ export default function CustomerHub({customer,userId,cloudMode,onBack,onEdit,onM
    </div>}
   </div>
   <div className="card" style={{marginBottom:16}}>
-   <h3>Estimate created & amount</h3>
+   <h3>Original estimate created & amount</h3>
    <p className="muted">Manually record when the estimate was created and the quoted amount. This amount counts toward Open Pipeline while the lead is open. It does not generate or send an estimate.</p>
    <div className="formGrid">
     <div className="field"><label htmlFor="customer-actual-estimate-date">Estimate created (date)</label><input id="customer-actual-estimate-date" type="date" value={estimateDate} disabled={estimateSaving} onChange={e=>setEstimateDate(e.target.value)}/></div>
@@ -92,6 +93,7 @@ export default function CustomerHub({customer,userId,cloudMode,onBack,onEdit,onM
    <div className="roofToolbar"><button className="btn" type="button" disabled={estimateSaving} onClick={()=>void saveManualEstimate()}>{estimateSaving?"Saving…":"Save Estimate Details"}</button></div>
    {estimateMessage&&<p className="notice" role="status">{estimateMessage}</p>}
   </div>
+  <ManualEstimates leadId={customer.id} userId={userId} cloudMode={cloudMode} originalDate={customer.estimate_created_on} originalAmount={customer.estimate_amount}/>
   <div className="roofToolbar" role="group" aria-label="Customer page sections" style={{marginBottom:16}}>
    {sections.map(item=><button key={item} type="button" className={section===item?"btn":"btn secondary"} aria-pressed={section===item} onClick={()=>setSection(item)}>{item}</button>)}
    <button type="button" className="btn secondary" onClick={()=>setSection("Jobs")}>Subcontractor / Job Crew</button>
