@@ -16,6 +16,7 @@ import RoofReport from "@/components/RoofReport";
 import { edgeLength, type RoofEdge } from "@/lib/roof";
 import CustomerWorkspace from "@/components/CustomerWorkspace";
 import CustomerHub from "@/components/CustomerHub";
+import Realtors from "@/components/Realtors";
 import EstimateBuilder from "@/components/EstimateBuilder";
 import EstimateTemplateLibrary from "@/components/EstimateTemplateLibrary";
 import SentEstimates from "@/components/SentEstimates";
@@ -138,6 +139,9 @@ export default function Home() {
   const [customerListView,setCustomerListView]=useState<"Active"|"Pending Decision"|"Completed"|"Lost Bids">("Active");
   const [createdYear,setCreatedYear]=useState("all");
   const [customerSort,setCustomerSort]=useState("newest");
+  const [customerYearBasis,setCustomerYearBasis]=useState("estimate");
+  const [customerPageSort,setCustomerPageSort]=useState("address");
+  const [invoiceUnpaidOnly,setInvoiceUnpaidOnly]=useState(false);
   const [salespersonFolder,setSalespersonFolder]=useState("__all__");
   const [localReady, setLocalReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -354,6 +358,7 @@ export default function Home() {
     if (estimateDate && !/^\d{4}-\d{2}-\d{2}$/.test(estimateDate)) {
       setAuthError("Choose a valid estimate-created date."); return;
     }
+    if(formData.get("job_type")==="Custom"&&!String(formData.get("custom_job_type")||"").trim()){setAuthError("Enter a custom job type.");return;}
     const draft = {
       name: String(formData.get("name") || ""),
       phone: String(formData.get("phone") || ""),
@@ -368,7 +373,7 @@ export default function Home() {
       estimate_amount: estimateAmount,
       estimate_created_on: estimateDate,
       notes: String(formData.get("notes") || ""),
-      job_type: String(formData.get("job_type") || "Roof Replacement - Residential"),
+      job_type: String(formData.get("job_type")==="Custom"?formData.get("custom_job_type"):formData.get("job_type")||"Roof Replacement - Residential").trim(),
       salesperson: String(formData.get("salesperson") || "").trim(),
       additional_contacts: [0,1,2].map(i=>({name:String(formData.get("contact_name_"+i)||"").trim(),role:String(formData.get("contact_role_"+i)||"").trim(),phone:String(formData.get("contact_phone_"+i)||"").trim(),email:String(formData.get("contact_email_"+i)||"").trim()})).filter(c=>c.name||c.phone||c.email)
     };
@@ -632,7 +637,7 @@ export default function Home() {
         <div className="tagline">Private roofing sales + measurement workspace</div>
 
         <div className="nav">
-          {["Dashboard", "Pipeline", "Customers", "Customer Page", "Customer Map", "Follow-ups", "Calendar", "Contractors, Suppliers, Salespeople", "Message Templates", "Estimate Templates", "Weather", "Completed Customers", "Lost Bids"].map((item) => (
+          {["Dashboard", "Pipeline", "Customers", "Customer Page", "Customer Map", "Follow-ups", "Calendar", "Contractors, Suppliers, Salespeople", "Realtors", "Message Templates", "Estimate Templates", "Weather", "Completed Customers", "Lost Bids"].map((item) => (
             <button key={item} className={tab === item ? "active" : ""} onClick={() => {setEstimateOption(null);if(item==="Customer Page"){setCustomerHubId("");setSearch("");}setTab(item);}}>
               {item}
             </button>
@@ -657,6 +662,7 @@ export default function Home() {
         {authError && <div className="notice" style={{ marginBottom: 16 }}>{authError}</div>}
 
         {tab === "Weather" && <WeatherForecast/>}
+        {tab === "Realtors" && <Realtors userId={userId} cloudMode={cloudMode}/> }
         {tab === "Contractors, Suppliers, Salespeople" && <CrewPay cloudMode={cloudMode} userId={userId}/>}
 
         {tab === "Dashboard" && (
@@ -937,16 +943,17 @@ export default function Home() {
             <form action={addLead} key={editingLead?.id || newLeadAddress || "new"}>
               <div className="formGrid">
                 <div className="field full"><label>Street address</label><input name="address_line" defaultValue={editingLead?.address_line||editingLead?.address||newLeadAddress} placeholder="Street number and name"/></div><div className="field"><label>City</label><input name="city" defaultValue={editingLead?.city||""}/></div><div className="field"><label>State</label><input name="state" maxLength={30} defaultValue={editingLead?editingLead.state||"":"TX"}/></div><div className="field"><label>ZIP Code</label><input name="zip_code" inputMode="numeric" maxLength={10} defaultValue={editingLead?.zip_code||""}/></div>
-                <div className="field"><label>Customer name</label><input name="name" defaultValue={editingLead?.name ?? ""} required /></div>
+                <div className="field" aria-hidden="true" style={{minHeight:1}}></div><div className="field"><label>Customer name</label><input name="name" defaultValue={editingLead?.name ?? ""} required /></div>
                 <div className="field"><label>Phone</label><input name="phone" defaultValue={editingLead?.phone ?? ""} /></div>
                 <div className="field"><label>Email</label><input name="email" defaultValue={editingLead?.email ?? ""} type="email" /></div>
-                <div className="field"><label>Salesperson / lead owner</label><input name="salesperson" maxLength={200} defaultValue={editingLead?.salesperson||""}/></div><div className="field"><label>Job type</label><select name="job_type" defaultValue={(editingLead?.job_type==="Repair"?"Repair - Roof":editingLead?.job_type)||"Roof Replacement - Residential"}>{["Repair - Roof","Repair - Other","Remodeling","Roof Replacement - Residential","Roof Replacement - Commercial"].map(value=><option key={value}>{value}</option>)}</select></div><div className="field"><label>Lead source</label>
+                <div className="field"><label>Salesperson / lead owner</label><input name="salesperson" maxLength={200} defaultValue={editingLead?.salesperson||""}/></div><div className="field"><label>Job type</label><select name="job_type" defaultValue={editingLead?.job_type&& !["Repair - Roof","Repair - Other","Remodeling","Gutters","Metal Roof","Roof Replacement - Residential","Roof Replacement - Commercial"].includes(editingLead.job_type)?"Custom":editingLead?.job_type||"Roof Replacement - Residential"}>{["Repair - Roof","Repair - Other","Remodeling","Gutters","Metal Roof","Roof Replacement - Residential","Roof Replacement - Commercial"].map(value=><option key={value}>{value}</option>)}<option value="Custom">Other / custom job type</option></select></div><div className="field"><label>Lead source</label>
                   <select name="source" defaultValue={editingLead?.source || "Facebook"}>
-                    <option>Facebook</option><option>Google</option><option>Referral</option><option>Door Knock</option><option>Other</option>
+                    <option>Facebook</option><option>Google</option><option>Referral</option><option>Realtor</option><option>Door Knock</option><option>Other</option>
                   </select>
                 </div>
                  <div className="field"><label htmlFor="customer-estimate-date">Estimate created (date)</label><input id="customer-estimate-date" name="estimate_created_on" type="date" defaultValue={editingLead?.estimate_created_on||""}/></div>
                  <div className="field"><label htmlFor="customer-estimate-amount">Estimate amount ($)</label><input id="customer-estimate-amount" name="estimate_amount" type="text" inputMode="decimal" placeholder="$10,000.00" defaultValue={editingLead?.estimate_amount==null?"":Number(editingLead.estimate_amount).toLocaleString("en-US",{style:"currency",currency:"USD"})} onBlur={e=>{const v=e.currentTarget.value.trim().replace(/[$,\s]/g,"");if(v&&/^\d+(?:\.\d{1,2})?$/.test(v)&&Number.isFinite(Number(v)))e.currentTarget.value=Number(v).toLocaleString("en-US",{style:"currency",currency:"USD"});}}/></div>
+                <div className="field full"><label>Custom job type (only when Other / custom is selected)</label><input name="custom_job_type" maxLength={200} defaultValue={editingLead?.job_type&&!["Repair - Roof","Repair - Other","Remodeling","Gutters","Metal Roof","Roof Replacement - Residential","Roof Replacement - Commercial"].includes(editingLead.job_type)?editingLead.job_type:""} placeholder="Enter your own job type"/></div>
                 <div className="field full"><label>Summary notes (dated notes can be added on the Customer Page)</label><textarea name="notes" defaultValue={editingLead?.notes || ""} /></div>
                 <div className="field full"><h3>Additional contacts</h3><p className="muted">Optional spouse, real estate agent, or third-party representative.</p></div>
                 {[0,1,2].map(i=><div className="field full" key={i}><strong>Contact {i+2}</strong><div className="formGrid"><div className="field"><label>Name</label><input name={"contact_name_"+i} defaultValue={editingLead?.additional_contacts?.[i]?.name||""}/></div><div className="field"><label>Relationship</label><input name={"contact_role_"+i} placeholder="Spouse / Agent / Representative" defaultValue={editingLead?.additional_contacts?.[i]?.role||""}/></div><div className="field"><label>Phone</label><input name={"contact_phone_"+i} defaultValue={editingLead?.additional_contacts?.[i]?.phone||""}/></div><div className="field"><label>Email</label><input name={"contact_email_"+i} type="email" defaultValue={editingLead?.additional_contacts?.[i]?.email||""}/></div></div></div>)}
