@@ -8,7 +8,7 @@ export type TracedFacet = { id: number; name: string; footprintSqFt: number; pit
 // Google Maps is loaded by its hosted script; isolate its runtime interface here.
 declare global { interface Window { google?: any; gm_authFailure?: () => void; } }
 
-const edgeColors:Record<RoofEdge["kind"],string>={ridge:"#ef4444",hip:"#f59e0b",valley:"#a855f7",eave:"#22c55e",rake:"#38bdf8"};
+const edgeColors:Record<RoofEdge["kind"],string>={ridge:"#ef4444",hip:"#f59e0b",valley:"#a855f7",eave:"#22c55e",rake:"#38bdf8",gutter:"#f97316"};
 const facetColors=["#ffdb58","#ff7b54","#76e4f7","#de83fc","#66e4a3","#ff9cdb"];
 export default function RoofMap({ address, onFacet, onEdge, onFacetUpdate, onEdgeUpdate, facets, edges, onDeleteMeasurement, canDeleteMeasurement, deletingMeasurement }: { address: string; onFacet: (facet: TracedFacet) => void; onEdge: (edge: RoofEdge) => void; onFacetUpdate:(id:number,points:RoofPoint[],area:number)=>void; onEdgeUpdate:(id:string,points:RoofPoint[],distance:number)=>void; facets: {id:number;name:string;footprintSqFt:number;points?: RoofPoint[] }[]; edges: RoofEdge[]; onDeleteMeasurement:()=>void;canDeleteMeasurement:boolean;deletingMeasurement:boolean }) {
   const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -145,7 +145,7 @@ export default function RoofMap({ address, onFacet, onEdge, onFacetUpdate, onEdg
       if(points.length !== 2 || !Number.isFinite(rise) || rise < 0) return;
       const distance=window.google.maps.geometry.spherical.computeDistanceBetween(points[0],points[1])*3.280839895;
       if(!Number.isFinite(distance) || distance < .1) {setMessage("Choose two distinct edge endpoints.");return;}
-      onEdge({id:crypto.randomUUID(),kind:tool,horizontalFt:distance,riseFt:rise,points});
+      onEdge({id:crypto.randomUUID(),kind:tool,horizontalFt:distance,riseFt:tool==="gutter"?0:rise,points});
       setPoints([]);unfinishedByTool.current[tool]=[];setMessage("Edge added. Continue tracing this type, or switch tools to overlay another measurement.");return;
     }
     if (points.length < 3 || pitch===null) {setMessage("Choose the inspected roof pitch before adding a facet.");return;}
@@ -153,19 +153,19 @@ export default function RoofMap({ address, onFacet, onEdge, onFacetUpdate, onEdg
     const area = window.google.maps.geometry.spherical.computeArea(points) * 10.76391041671;
     if (!Number.isFinite(area) || area < 1) { setMessage("Trace a valid facet with at least three corners."); return; }
     onFacet({ id: Date.now(), name: "Traced facet", footprintSqFt: area, pitch, points });
-    setPoints([]);unfinishedByTool.current.facet=[];setMessage("Facet added. Add another facet or switch tools to overlay ridge, hip, valley, eave, or rake lines. Avoid double-counting overlapping roof areas.");
+    setPoints([]);unfinishedByTool.current.facet=[];setMessage("Facet added. Add another facet or switch tools to overlay ridge, hip, valley, eave, rake, or gutter lines. Avoid double-counting overlapping roof areas.");
   }
 
   if (!key) return <div className="card"><h2>Satellite roof tracing</h2><p className="notice">Satellite imagery is awaiting the Google Maps connection.</p><p>Once connected, choose a customer to find their roof automatically, trace each roof section, select its inspected pitch, and save the measurement.</p><p className="muted">The manual measurement calculator below is available now.</p></div>;
   return <div className="card" style={{ marginBottom: 16 }}>
     <Script src={"https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&libraries=geometry&v=weekly"} id="star-roof-google-maps" onReady={() => setReady(true)} onError={() => setMessage("Satellite map could not load. Check the API key and website restrictions.")} />
     <h2>Satellite roof tracing</h2>
-    <p className="muted">All measurement tools can overlap: draw roof facets, ridges, hips, valleys, eaves, and rakes on the same roof—even directly over existing lines. Switching tools preserves unfinished traces, and saving one trace does not clear the others. Pause tracing to drag and edit saved corners.</p>
+    <p className="muted">All measurement tools can overlap: draw roof facets, ridges, hips, valleys, eaves, rakes, and gutters on the same roof—even directly over existing lines. Switching tools preserves unfinished traces, and saving one trace does not clear the others. Pause tracing to drag and edit saved corners.</p>
     <form onSubmit={event => { event.preventDefault(); void search(query); }} className="roofToolbar">
       <div className="field" style={{ flex: 1 }}><label htmlFor="roof-address">Property address</label><input id="roof-address" value={query} onChange={event => setQuery(event.target.value)} required /></div>
       <button className="btn" disabled={!mapReady || authFailed || searching}>{searching ? "Finding…" : "Find roof"}</button>
     </form>
-    <div className="roofToolbar" aria-label="Roof measuring line color key" style={{gap:8,alignItems:"center",marginTop:10,marginBottom:6}}><strong style={{fontSize:13,marginRight:4}}>Line colors:</strong>{([{name:"Roof facet",color:facetColors[0]},...(["ridge","hip","valley","eave","rake"] as const).map(kind=>({name:kind[0].toUpperCase()+kind.slice(1),color:edgeColors[kind]}))]).map(item=><span key={item.name} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 9px",border:"1px solid #d8e2ed",borderRadius:8,fontSize:12,background:"#fff",color:"#17283d"}}><span aria-hidden="true" style={{width:13,height:13,background:item.color,borderRadius:3,border:"1px solid #64748b"}}/>{item.name}</span>)}</div>
+    <div className="roofToolbar" aria-label="Roof measuring line color key" style={{gap:8,alignItems:"center",marginTop:10,marginBottom:6}}><strong style={{fontSize:13,marginRight:4}}>Line colors:</strong>{([{name:"Roof facet",color:facetColors[0]},...(["ridge","hip","valley","eave","rake","gutter"] as const).map(kind=>({name:kind[0].toUpperCase()+kind.slice(1),color:edgeColors[kind]}))]).map(item=><span key={item.name} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 9px",border:"1px solid #d8e2ed",borderRadius:8,fontSize:12,background:"#fff",color:"#17283d"}}><span aria-hidden="true" style={{width:13,height:13,background:item.color,borderRadius:3,border:"1px solid #64748b"}}/>{item.name}</span>)}</div>
     <div className="roofToolbar" style={{alignItems:"center",gap:8,margin:"8px 0"}} aria-label="Roof satellite zoom controls">
        <strong style={{fontSize:13}}>Satellite zoom: {mapZoom}</strong>
        <button type="button" className="mini" disabled={!mapReady||mapZoom<=1} onClick={()=>adjustZoom(-1)}>− Zoom out</button>
@@ -174,8 +174,8 @@ export default function RoofMap({ address, onFacet, onEdge, onFacetUpdate, onEdg
      </div>
      <div ref={container} className="roofMap" aria-label="Satellite map for roof tracing" />
     <div className="roofToolbar">
-      <div className="field"><label htmlFor="roof-tool">Trace tool — colors match the map</label><div style={{display:"flex",alignItems:"center",gap:9}}><span aria-hidden="true" style={{width:17,height:17,flexShrink:0,borderRadius:4,background:tool==="facet"?facetColors[0]:edgeColors[tool],border:"1px solid #64748b"}}/><select id="roof-tool" aria-label="Color-coded roof measurement tool" value={tool} onChange={event=>switchTool(event.target.value as typeof tool)} style={{borderLeft:"6px solid "+(tool==="facet"?facetColors[0]:edgeColors[tool])}}><option value="facet" style={{background:facetColors[0],color:"#111827"}}>🟡 Roof facet</option>{(["ridge","hip","valley","eave","rake"] as const).map(kind=><option key={kind} value={kind} style={{background:edgeColors[kind],color:kind==="eave"||kind==="rake"?"#102437":"#fff"}}>{({ridge:"🔴 Ridge",hip:"🟠 Hip",valley:"🟣 Valley",eave:"🟢 Eave",rake:"🔵 Rake"} as const)[kind]}</option>)}</select></div></div>
-      {tool!=="facet" && <div className="field"><label htmlFor="edge-rise">Endpoint height difference (ft)</label><input id="edge-rise" type="number" min="0" step="0.1" value={rise} onChange={event=>setRise(Number(event.target.value))}/></div>}
+      <div className="field"><label htmlFor="roof-tool">Trace tool — colors match the map</label><div style={{display:"flex",alignItems:"center",gap:9}}><span aria-hidden="true" style={{width:17,height:17,flexShrink:0,borderRadius:4,background:tool==="facet"?facetColors[0]:edgeColors[tool],border:"1px solid #64748b"}}/><select id="roof-tool" aria-label="Color-coded roof measurement tool" value={tool} onChange={event=>switchTool(event.target.value as typeof tool)} style={{borderLeft:"6px solid "+(tool==="facet"?facetColors[0]:edgeColors[tool])}}><option value="facet" style={{background:facetColors[0],color:"#111827"}}>🟡 Roof facet</option>{(["ridge","hip","valley","eave","rake","gutter"] as const).map(kind=><option key={kind} value={kind} style={{background:edgeColors[kind],color:kind==="eave"||kind==="rake"?"#102437":"#fff"}}>{({ridge:"🔴 Ridge",hip:"🟠 Hip",valley:"🟣 Valley",eave:"🟢 Eave",rake:"🔵 Rake",gutter:"🟠 Gutter"} as const)[kind]}</option>)}</select></div></div>
+      {tool!=="facet"&&tool!=="gutter" && <div className="field"><label htmlFor="edge-rise">Endpoint height difference (ft)</label><input id="edge-rise" type="number" min="0" step="0.1" value={rise} onChange={event=>setRise(Number(event.target.value))}/></div>}
       <button className="mini" disabled={!mapReady||authFailed||searching} onClick={() => setDrawing(!drawing)}>{drawing ? "Pause tracing" : "Start tracing"}</button>
       <button className="mini" disabled={!points.length} onClick={() => setPoints(current => current.slice(0,-1))}>Undo corner</button>
       <button className="mini" onClick={() => { setPoints([]);unfinishedByTool.current[tool]=[]; }}>Clear current trace</button>
@@ -213,6 +213,7 @@ export default function RoofMap({ address, onFacet, onEdge, onFacetUpdate, onEdg
         <span>Exterior edges traced (eaves + rakes)</span>
         <strong>{edges.filter(edge=>edge.kind==="eave"||edge.kind==="rake").reduce((total,edge)=>total+(Number(edge.horizontalFt)||0),0).toFixed(1)} ft</strong>
       </div>
+      <div className="kpi"><span>Gutter length traced</span><strong>{edges.filter(edge=>edge.kind==="gutter").reduce((sum,edge)=>sum+Number(edge.horizontalFt||0),0).toFixed(1)} linear ft</strong></div>
       <p className="small muted">Facet perimeter total adds every roof section boundary, including shared sides, so it is not the true outside perimeter. The eave + rake total represents only those exterior edges you've traced or entered; it is incomplete until all outside edges are included. Overlapping or duplicate traces are not automatically deducted.</p>
     </div>
     <p className="small muted">Pause tracing and drag the small colored corner or endpoint handles to adjust existing lines, then click Save Measurement below. Line numbers identify edge measurements; colors distinguish roof features. Satellite measurements must be verified on site.</p>
