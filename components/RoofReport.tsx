@@ -4,7 +4,7 @@ import { edgeLength, surfaceArea, type RoofEdge } from "@/lib/roof";
 type GeoPoint={lat:number;lng:number};
 type Section = { id:number; name:string; footprintSqFt:number; pitch:number;points?:GeoPoint[] };
 const mapColors=["0xffdb58ff","0xff7b54ff","0x76e4f7ff","0xde83fcff","0x66e4a3ff","0xff9cdbff"];
-const edgeColors={ridge:"0xef4444ff",hip:"0xf59e0bff",valley:"0xa855f7ff",eave:"0x22c55eff",rake:"0x38bdf8ff"};
+const edgeColors={ridge:"0xef4444ff",hip:"0xf59e0bff",valley:"0xa855f7ff",eave:"0x22c55eff",rake:"0x38bdf8ff",gutter:"0xf97316ff"};
 function roofMapImage(sections:Section[],edges:RoofEdge[]){
  const key=process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
  if(!key)return "";
@@ -55,7 +55,7 @@ export default function RoofReport({customer,sections,edges,waste}:{customer?:{n
   const [error,setError]=useState("");
   const area=sections.reduce((sum,section)=>sum+surfaceArea(section.footprintSqFt,section.pitch),0);
   const materials=area*(1+waste/100);
-  const kinds=["ridge","hip","valley","eave","rake"] as const;
+  const kinds=["ridge","hip","valley","eave","rake","gutter"] as const;
   const mapImage=roofMapImage(sections,edges);
   const [mapImageFailed,setMapImageFailed]=useState(false);
   const [printing,setPrinting]=useState(false);
@@ -112,6 +112,7 @@ export default function RoofReport({customer,sections,edges,waste}:{customer?:{n
         {edges.map(edge=><tr key={edge.id}><td>{edge.kind}</td><td>{edge.horizontalFt.toFixed(1)}</td><td>{edge.riseFt.toFixed(1)}</td><td>{edgeLength(edge).toFixed(1)}</td></tr>)}
       </tbody></table></div>
       <p>{kinds.map(kind=>kind+": "+edges.filter(edge=>edge.kind===kind).reduce((sum,edge)=>sum+edgeLength(edge),0).toFixed(1)+" ft").join(" · ")}</p>
+      <p><strong>Gutters:</strong> {edges.filter(e=>e.kind==="gutter").reduce((sum,e)=>sum+Number(e.horizontalFt||0),0).toFixed(1)} linear ft measured. Verify with a site visit before ordering material.</p>
       <p>Edge lengths assume a straight segment between endpoints. A zero height difference produces horizontal distance only; roof pitch alone cannot establish hip or valley length. Height differences must be measured. Do not count shared roof edges twice.</p>
     </div>
     <button className="btn secondary" disabled={!customer || !sections.length || printing} onClick={print}>{printing?"Preparing roof image…":"Print roof report / save PDF"}</button>
