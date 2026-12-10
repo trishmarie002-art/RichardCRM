@@ -1,6 +1,6 @@
 export type RoofEdge = {
   id: string;
-  kind: "ridge" | "hip" | "valley" | "eave" | "rake";
+  kind: "ridge" | "hip" | "valley" | "eave" | "rake" | "gutter";
   horizontalFt: number;
   riseFt: number;
   points?: { lat: number; lng: number }[];
