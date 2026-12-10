@@ -690,7 +690,7 @@ export default function Home() {
               </div>
             </div>
 
-            <DashboardOverview customers={leads} userId={userId} cloudMode={cloudMode} onOpen={(target,customer,day)=>{setCustomerContext(customer||"");if(day)setCalendarDay(day);setTab(target);}}/>
+            <DashboardOverview customers={leads} userId={userId} cloudMode={cloudMode} onOpen={(target,customer,day)=>{setCustomerContext(customer||"");if(day)setCalendarDay(day);setInvoiceUnpaidOnly(target==="Invoices");setTab(target);}}/>
             <div className="card" style={{ marginTop: 18 }}>
               <div className="sectionTitle">
                 <h2>Recent Leads</h2>
@@ -816,7 +816,7 @@ export default function Home() {
         {tab === "Estimate Templates" && <EstimateTemplateLibrary customers={leads} userId={userId} cloudMode={cloudMode} onOpenBuilder={(id,useRoofComparison=false)=>{setCustomerContext(id);setEstimateOption(null);setEstimateWorksheetMode(useRoofComparison);setTab("Estimates");}}/>}
         {tab === "Lead Files" && <LeadFiles leads={leads} userId={userId} initialLeadId={customerContext} onSelect={setCustomerContext}/>}
         {tab === "Calendar" && <Calendar customers={leads} userId={userId} cloudMode={cloudMode} onOpen={(target,customer,day)=>{if(customer)setCustomerContext(customer);if(day)setCalendarDay(day);setTab(target);}}/>}
-        {tab === "Invoices" && <Invoices customers={leads} userId={userId} cloudMode={cloudMode} initialCustomerId={customerContext} />}
+        {tab === "Invoices" && <Invoices customers={leads} userId={userId} cloudMode={cloudMode} initialCustomerId={customerContext} unpaidOnly={invoiceUnpaidOnly}/>}
         {tab === "Jobs" && <Jobs customers={leads} userId={userId} cloudMode={cloudMode} initialCustomerId={customerContext} />}
         {tab === "Daily Schedule" && <DailySchedule userId={userId} cloudMode={cloudMode} initialDay={calendarDay} />}
         {tab === "Customer Page" && (customerHubId && leads.some(lead=>lead.id===customerHubId) ? <CustomerHub key={customerHubId} customer={leads.find(lead=>lead.id===customerHubId)!} userId={userId} cloudMode={cloudMode} onEstimateSaved={(date,amount)=>setLeads(current=>current.map(lead=>lead.id===customerHubId?{...lead,estimate_created_on:date,estimate_amount:amount}:lead))} onLostBid={()=>void archiveLostBid(customerHubId)} onRestoreBid={()=>void restoreLostBid(customerHubId)} onBack={()=>setTab("Customers")} onEdit={()=>{setEditingLead(leads.find(lead=>lead.id===customerHubId)!);setShowForm(true);}} onMeasure={()=>{setSelectedLeadId(customerHubId);setTab("Roof Measure");}} /> : <div className="card"><h2>Select a customer property</h2><p className="muted">Choose the property whose records you want to open. No customer is selected by default.</p>
